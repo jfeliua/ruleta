@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Ruleta</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --gold: #c9a84c;
+      --gold-light: #e8c96b;
+      --gold-dark: #8b6914;
+      --felt: #0a2e1a;
+      --felt-light: #0f3d22;
+      --felt-mid: #0d3520;
+      --red: #b71c1c;
+      --black: #111;
+      --ivory: #f5f0e8;
+      --shadow: rgba(0,0,0,0.7);
+    }
+
+    body {
+      background: var(--felt);
+      background-image:
+        radial-gradient(ellipse at 50% 0%, #1a5c2e 0%, transparent 60%),
+        repeating-linear-gradient(45deg, transparent, transparent 40px, rgba(255,255,255,0.01) 40px, rgba(255,255,255,0.01) 41px);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding: 2rem 1rem 3rem;
+      font-family: 'Crimson Pro', Georgia, serif;
+      color: var(--ivory);
+      overflow-x: hidden;
+    }
+
+    h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.2rem, 6vw, 4rem);
+      font-weight: 900;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--gold);
+      text-shadow: 0 0 40px rgba(201,168,76,0.4), 2px 2px 0 var(--gold-dark);
+      margin-bottom: 0.2rem;
+    }
+
+    .subtitle {
+      font-size: 1rem;
+      font-style: italic;
+      color: rgba(245,240,232,0.5);
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      margin-bottom: 2rem;
+    }
+
+    .ornament {
+      color: var(--gold);
+      font-size: 1.4rem;
+      margin: 0 0.5rem;
+      opacity: 0.7;
+    }
+
+    /* WHEEL CONTAINER */
+    .wheel-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .wheel-outer {
+      position: relative;
+      width: min(420px, 90vw);
+      height: min(420px, 90vw);
+      filter: drop-shadow(0 20px 60px rgba(0,0,0,0.8));
+    }
+
+    /* Decorative ring */
+    .wheel-outer::before {
+      content: '';
+      position: absolute;
+      inset: -12px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, var(--gold), var(--gold-dark), var(--gold-light), var(--gold-dark), var(--gold), var(--gold-dark), var(--gold-light), var(--gold));
+      z-index: 0;
+    }
+    .wheel-outer::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: var(--black);
+      z-index: 1;
+    }
+
+    canvas#wheel {
+      position: relative;
+      z-index: 2;
+      border-radius: 50%;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Pointer */
+    .pointer {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-top: 40px solid var(--gold);
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.5));
+    }
+    .pointer::after {
+      content: '';
+      position: absolute;
+      top: -44px;
+      left: -10px;
+      width: 20px;
+      height: 12px;
+      background: var(--gold);
+      border-radius: 4px 4px 0 0;
+    }
+
+    /* Spin button */
+    .btn-spin {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--black);
+      background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 50%, var(--gold-dark) 100%);
+      border: none;
+      border-radius: 4px;
+      padding: 1rem 3rem;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(201,168,76,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+      transition: transform 0.15s, box-shadow 0.15s;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-spin::before {
+      content: '';
+      position: absolute;
+      top: 0; left: -100%;
+      width: 100%; height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: left 0.4s;
+    }
+    .btn-spin:hover::before { left: 100%; }
+    .btn-spin:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(201,168,76,0.5); }
+    .btn-spin:active { transform: translateY(0); }
+    .btn-spin:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Result display */
+    .result-display {
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .result-label {
+      font-size: 0.85rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: rgba(245,240,232,0.4);
+    }
+
+    .result-number {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(3.5rem, 10vw, 6rem);
+      font-weight: 900;
+      line-height: 1;
+      transition: color 0.3s;
+      text-shadow: 0 0 30px currentColor;
+      animation: fadeIn 0.5s ease;
+    }
+
+    .result-number.red { color: #ef5350; }
+    .result-number.black { color: var(--ivory); }
+    .result-number.green { color: #4caf50; }
+
+    .result-desc {
+      font-size: 1.1rem;
+      font-style: italic;
+      color: rgba(245,240,232,0.6);
+      animation: fadeIn 0.5s ease 0.2s both;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* History */
+    .history-section {
+      width: min(460px, 95vw);
+      margin-top: 1rem;
+    }
+
+    .history-title {
+      font-size: 0.8rem;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: rgba(245,240,232,0.35);
+      text-align: center;
+      margin-bottom: 0.8rem;
+    }
+
+    .history-numbers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    .hist-chip {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 2px solid rgba(255,255,255,0.1);
+      animation: chipIn 0.3s ease;
+    }
+    .hist-chip.red { background: #b71c1c; color: white; }
+    .hist-chip.black { background: #212121; color: white; }
+    .hist-chip.green { background: #1b5e20; color: white; }
+
+    @keyframes chipIn {
+      from { transform: scale(0); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* Divider */
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      width: min(460px, 95vw);
+      margin: 1.5rem 0;
+      opacity: 0.3;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--gold);
+    }
+    .divider span { color: var(--gold); font-size: 1.2rem; }
+
+    /* Bets panel */
+    .bets-panel {
+      width: min(460px, 95vw);
+      background: rgba(0,0,0,0.25);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: 8px;
+      padding: 1.5rem;
+    }
+
+    .bets-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      color: var(--gold);
+      text-align: center;
+      margin-bottom: 1.2rem;
+      letter-spacing: 0.1em;
+    }
+
+    .bet-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.6rem;
+      margin-bottom: 1rem;
+    }
+
+    .bet-btn {
+      font-family: 'Crimson Pro', serif;
+      font-size: 0.9rem;
+      font-weight: 400;
+      letter-spacing: 0.05em;
+      padding: 0.6rem 0.4rem;
+      border-radius: 4px;
+      border: 1px solid rgba(201,168,76,0.3);
+      background: rgba(201,168,76,0.08);
+      color: var(--ivory);
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .bet-btn:hover { background: rgba(201,168,76,0.18); border-color: var(--gold); }
+    .bet-btn.active {
+      background: rgba(201,168,76,0.3);
+      border-color: var(--gold);
+      color: var(--gold-light);
+      font-weight: 600;
+      box-shadow: 0 0 12px rgba(201,168,76,0.2);
+    }
+
+    .bet-result {
+      text-align: center;
+      font-size: 0.95rem;
+      font-style: italic;
+      color: rgba(245,240,232,0.5);
+      min-height: 1.4em;
+      transition: color 0.3s;
+    }
+    .bet-result.win { color: #81c784; }
+    .bet-result.lose { color: #ef9a9a; }
+
+    /* Responsive */
+    @media (max-width: 500px) {
+      .bet-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Ruleta</h1>
+  <p class="subtitle"><span class="ornament">✦</span> Casino Europeu <span class="ornament">✦</span></p>
+
+  <div class="wheel-section">
+    <div class="wheel-outer">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="600" height="600"></canvas>
+    </div>
+    <button class="btn-spin" id="spinBtn" onclick="spin()">Girar</button>
+  </div>
+
+  <div class="result-display" id="resultDisplay">
+    <p class="result-label">Resultat</p>
+    <p class="result-number green" id="resultNumber">—</p>
+    <p class="result-desc" id="resultDesc"></p>
+  </div>
+
+  <div class="divider"><span>◆</span></div>
+
+  <!-- Bets -->
+  <div class="bets-panel">
+    <p class="bets-title">Aposta</p>
+    <div class="bet-grid" id="betGrid">
+      <button class="bet-btn" data-bet="rouge" onclick="selectBet(this)">Rouge 🔴</button>
+      <button class="bet-btn" data-bet="noir" onclick="selectBet(this)">Noir ⚫</button>
+      <button class="bet-btn" data-bet="zero" onclick="selectBet(this)">Zéro 0</button>
+      <button class="bet-btn" data-bet="pair" onclick="selectBet(this)">Parell</button>
+      <button class="bet-btn" data-bet="impar" onclick="selectBet(this)">Senar</button>
+      <button class="bet-btn" data-bet="manque" onclick="selectBet(this)">1–18</button>
+      <button class="bet-btn" data-bet="passe" onclick="selectBet(this)">19–36</button>
+      <button class="bet-btn" data-bet="douzaine1" onclick="selectBet(this)">1ª Dotzena</button>
+      <button class="bet-btn" data-bet="douzaine2" onclick="selectBet(this)">2ª Dotzena</button>
+      <button class="bet-btn" data-bet="douzaine3" onclick="selectBet(this)">3ª Dotzena</button>
+      <button class="bet-btn" data-bet="col1" onclick="selectBet(this)">1ª Columna</button>
+      <button class="bet-btn" data-bet="col2" onclick="selectBet(this)">2ª Columna</button>
+      <button class="bet-btn" data-bet="col3" onclick="selectBet(this)">3ª Columna</button>
+    </div>
+    <p class="bet-result" id="betResult"></p>
+  </div>
+
+  <div class="divider"><span>◆</span></div>
+
+  <!-- History -->
+  <div class="history-section">
+    <p class="history-title">Últims números</p>
+    <div class="history-numbers" id="historyNumbers"></div>
+  </div>
+
+<script>
+// European roulette: 0–36
+const SEQUENCE = [
+  0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,
+  5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26
+];
+
+const RED_NUMBERS = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+
+function getColor(n) {
+  if (n === 0) return 'green';
+  return RED_NUMBERS.has(n) ? 'red' : 'black';
+}
+
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const cx = W / 2, cy = W / 2, R = W / 2 - 4;
+
+let currentAngle = 0;
+let spinning = false;
+let selectedBet = null;
+let history = [];
+
+function drawWheel(angle) {
+  ctx.clearRect(0, 0, W, W);
+  const n = SEQUENCE.length;
+  const slice = (2 * Math.PI) / n;
+
+  for (let i = 0; i < n; i++) {
+    const start = angle + i * slice - slice / 2;
+    const end = start + slice;
+    const num = SEQUENCE[i];
+
+    // Slice fill
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, start, end);
+    ctx.closePath();
+
+    if (num === 0) {
+      ctx.fillStyle = '#1b5e20';
+    } else {
+      ctx.fillStyle = RED_NUMBERS.has(num) ? '#c62828' : '#1a1a1a';
+    }
+    ctx.fill();
+
+    // Slice border
+    ctx.strokeStyle = 'rgba(201,168,76,0.35)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Number text
+    const midAngle = start + slice / 2;
+    const textR = R * 0.78;
+    const tx = cx + textR * Math.cos(midAngle);
+    const ty = cy + textR * Math.sin(midAngle);
+
+    ctx.save();
+    ctx.translate(tx, ty);
+    ctx.rotate(midAngle + Math.PI / 2);
+    ctx.font = `bold ${W * 0.038}px 'Playfair Display', serif`;
+    ctx.fillStyle = '#f5f0e8';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.8)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(num, 0, 0);
+    ctx.restore();
+  }
+
+  // Inner decorative circles
+  const innerR = R * 0.32;
+  const gradient = ctx.createRadialGradient(cx, cy, innerR * 0.2, cx, cy, innerR);
+  gradient.addColorStop(0, '#1a3a25');
+  gradient.addColorStop(1, '#0a1f12');
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR, 0, 2 * Math.PI);
+  ctx.fillStyle = gradient;
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,168,76,0.6)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Gold ring between numbers and center
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.88, 0, 2 * Math.PI);
+  ctx.strokeStyle = 'rgba(201,168,76,0.25)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Center diamond pattern
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR * 0.5, 0, 2 * Math.PI);
+  ctx.fillStyle = '#c9a84c';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR * 0.35, 0, 2 * Math.PI);
+  ctx.fillStyle = '#0a2e1a';
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, innerR * 0.15, 0, 2 * Math.PI);
+  ctx.fillStyle = '#c9a84c';
+  ctx.fill();
+}
+
+drawWheel(currentAngle);
+
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('betResult').textContent = '';
+  document.getElementById('betResult').className = 'bet-result';
+
+  // Pick random result
+  const resultIndex = Math.floor(Math.random() * SEQUENCE.length);
+  const resultNum = SEQUENCE[resultIndex];
+
+  const n = SEQUENCE.length;
+  const slice = (2 * Math.PI) / n;
+
+  // Angle so resultIndex lands under the pointer (top = -π/2)
+  const targetAngle = -Math.PI / 2 - (resultIndex * slice);
+  const extraSpins = (5 + Math.random() * 5) * 2 * Math.PI;
+  const finalAngle = targetAngle - extraSpins;
+
+  const duration = 4000 + Math.random() * 1500;
+  const startAngle = currentAngle;
+  const startTime = performance.now();
+
+  function easeOut(t) {
+    return 1 - Math.pow(1 - t, 4);
+  }
+
+  function animate(now) {
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = easeOut(progress);
+    const angle = startAngle + (finalAngle - startAngle) * eased;
+    currentAngle = angle;
+    drawWheel(angle);
+
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      currentAngle = finalAngle;
+      spinning = false;
+      document.getElementById('spinBtn').disabled = false;
+      showResult(resultNum);
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function showResult(num) {
+  const color = getColor(num);
+  const el = document.getElementById('resultNumber');
+  el.className = 'result-number ' + color;
+  el.textContent = num;
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+
+  const desc = document.getElementById('resultDesc');
+  let parts = [];
+  if (num === 0) {
+    parts.push('Zéro');
+  } else {
+    parts.push(RED_NUMBERS.has(num) ? 'Rouge' : 'Noir');
+    parts.push(num % 2 === 0 ? '· Parell' : '· Senar');
+    parts.push(num <= 18 ? '· Manque' : '· Passe');
+  }
+  desc.textContent = parts.join(' ');
+
+  // Check bet
+  if (selectedBet) checkBet(num);
+
+  // History
+  addToHistory(num, color);
+}
+
+function addToHistory(num, color) {
+  history.unshift({ num, color });
+  if (history.length > 20) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  const container = document.getElementById('historyNumbers');
+  container.innerHTML = '';
+  history.forEach((item, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'hist-chip ' + item.color;
+    chip.textContent = item.num;
+    if (i === 0) chip.style.animation = 'chipIn 0.3s ease';
+    container.appendChild(chip);
+  });
+}
+
+function selectBet(btn) {
+  document.querySelectorAll('.bet-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  selectedBet = btn.dataset.bet;
+  document.getElementById('betResult').textContent = '';
+  document.getElementById('betResult').className = 'bet-result';
+}
+
+const COL1 = new Set([1,4,7,10,13,16,19,22,25,28,31,34]);
+const COL2 = new Set([2,5,8,11,14,17,20,23,26,29,32,35]);
+const COL3 = new Set([3,6,9,12,15,18,21,24,27,30,33,36]);
+
+function checkBet(num) {
+  const betResult = document.getElementById('betResult');
+  let win = false;
+
+  switch(selectedBet) {
+    case 'rouge': win = RED_NUMBERS.has(num); break;
+    case 'noir': win = num !== 0 && !RED_NUMBERS.has(num); break;
+    case 'zero': win = num === 0; break;
+    case 'pair': win = num !== 0 && num % 2 === 0; break;
+    case 'impar': win = num % 2 !== 0; break;
+    case 'manque': win = num >= 1 && num <= 18; break;
+    case 'passe': win = num >= 19 && num <= 36; break;
+    case 'douzaine1': win = num >= 1 && num <= 12; break;
+    case 'douzaine2': win = num >= 13 && num <= 24; break;
+    case 'douzaine3': win = num >= 25 && num <= 36; break;
+    case 'col1': win = COL1.has(num); break;
+    case 'col2': win = COL2.has(num); break;
+    case 'col3': win = COL3.has(num); break;
+  }
+
+  betResult.textContent = win ? '✦ Aposta guanyadora! ✦' : '✗ Aposta perduda';
+  betResult.className = 'bet-result ' + (win ? 'win' : 'lose');
+}
+</script>
+</body>
+</html>
